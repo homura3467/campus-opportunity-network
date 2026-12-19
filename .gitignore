@@ -1,0 +1,25 @@
+# Fail kunci tandatangan Android (Jangan muat naik ke GitHub)
+*.keystore
+!android/app/debug.keystore
+*.jks
+out.txt
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+upload_certificate.pem 
+local.properties 
+.idea/caches/ 
+*-log*.txt
+*crash*.txt
+*.backup
+*.before-fix
+src/config/keys.js
+.idea/
+*.keystore
+!android/app/debug.keystore
+*.jks
+android/app/debug.keystore 
+google-services.json 

@@ -1,0 +1,439 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------- helpers ----------------
+	function chatRequest(id) {
+      return get(/databases/$(database)/documents/chatRequests/$(id)).data;
+    }
+ 
+    function chatMembers(chatId) {
+      return get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+    }
+ 
+    function isChatMember(chatId) {
+      return isSignedIn() && request.auth.uid in chatMembers(chatId);
+    }
+ 	// Sekatan dalam mana-mana arah antara dua pengguna.
+    function isBlockedPair(a, b) {
+      return exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
+        || exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
+    }
+ 
+    function chatBlocked(chatId) {
+      let m = chatMembers(chatId);
+      return isBlockedPair(m[0], m[1]);
+    }
+ 
+    function validIntro(msg) {
+      return msg is string && msg.size() > 0 && msg.size() <= 200;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userExists() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Admin = a doc at admins/{uid}, created BY HAND in the Firebase
+    // console. Nobody can create it from the app (see /admins below).
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Exactly one element added or removed, and it is the caller's own uid.
+    function isSelfToggle(before, after) {
+      let uid = request.auth.uid;
+      return
+        (after.size() == before.size() + 1
+          && after.removeAll(before).hasOnly([uid])
+          && !before.hasAny([uid]))
+        ||
+        (after.size() == before.size() - 1
+          && before.removeAll(after).hasOnly([uid])
+          && before.hasAny([uid]));
+    }
+
+    function communityData(cid) {
+      return get(/databases/$(database)/documents/communities/$(cid)).data;
+    }
+
+    function isCommunityMember(cid) {
+      return isSignedIn() && request.auth.uid in communityData(cid).members;
+    }
+
+    function isCommunityAdmin(cid) {
+      return isSignedIn()
+        && (request.auth.uid == communityData(cid).createdBy
+            || ('admins' in communityData(cid)
+                && request.auth.uid in communityData(cid).admins));
+    }
+
+    function channelType(cid, chid) {
+      return get(/databases/$(database)/documents/communities/$(cid)/channels/$(chid)).data.type;
+    }
+
+    // ---------------- admins ----------------
+    // You may only check whether YOU are an admin. Nothing can be written
+    // from the app — add the doc by hand in the console.
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list, write: if false;
+    }
+
+    // ---------------- users ----------------
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.role in ['student', 'company']
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 0
+        && request.resource.data.onboarded is bool;
+
+      // Role is locked once onboarding is done.
+      allow update: if isOwner(uid)
+        && (resource.data.onboarded != true
+            || request.resource.data.role == resource.data.role);
+
+      allow delete: if false;
+    }
+
+    // ---------------- opportunities ----------------
+    match /opportunities/{oppId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && userExists()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.postedByRole == myRole()
+        && (myRole() != 'company'
+            || (request.resource.data.companyName is string
+                && request.resource.data.companyName.size() > 0))
+        && request.resource.data.participants == []
+        && (request.resource.data.capacity == null
+            || (request.resource.data.capacity is int
+                && request.resource.data.capacity > 0));
+
+      allow update: if isSignedIn()
+        && userExists()
+        && (
+          // creator edit: no ownership/role change, no touching participants,
+          // capacity can't drop below current participants
+          (request.auth.uid == resource.data.creatorId
+            && request.resource.data.creatorId == resource.data.creatorId
+            && request.resource.data.postedByRole == resource.data.postedByRole
+            && request.resource.data.participants == resource.data.participants
+            && (request.resource.data.capacity == null
+                || (request.resource.data.capacity is int
+                    && request.resource.data.capacity > 0
+                    && request.resource.data.capacity >= resource.data.participants.size())))
+          ||
+          // join / leave: only your own uid, capacity enforced here too
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants'])
+            && isSelfToggle(resource.data.participants, request.resource.data.participants)
+            && (resource.data.capacity == null
+                || request.resource.data.participants.size() <= resource.data.capacity
+                || request.resource.data.participants.size() < resource.data.participants.size()))
+        );
+
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.creatorId;
+
+      match /activity/{entryId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.action in ['joined', 'left'];
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------------- communities + sub-groups ----------------
+    match /communities/{communityId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+
+      allow update: if isSignedIn()
+        && (
+          (request.auth.uid == resource.data.createdBy
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.members == resource.data.members)
+          ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+            && isSelfToggle(resource.data.members, request.resource.data.members))
+        );
+
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.createdBy;
+
+      match /channels/{channelId} {
+        allow read: if isCommunityMember(communityId);
+
+        allow create: if isCommunityAdmin(communityId)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.type in ['statement', 'qa', 'promote', 'discussion']
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40;
+
+        // type is locked for life (stops label abuse)
+        allow update: if isCommunityAdmin(communityId)
+          && request.resource.data.type == resource.data.type
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40;
+
+        allow delete: if isCommunityAdmin(communityId);
+
+        match /posts/{postId} {
+          allow read: if isCommunityMember(communityId);
+
+          allow create: if isCommunityMember(communityId)
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 2000
+            && (channelType(communityId, channelId) != 'statement'
+                || isCommunityAdmin(communityId))
+            && (channelType(communityId, channelId) != 'promote'
+                || (request.resource.data.title is string
+                    && request.resource.data.title.size() > 0));
+
+          allow update: if isCommunityMember(communityId) && (
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+              && isSelfToggle(resource.data.readBy, request.resource.data.readBy))
+            ||
+            (channelType(communityId, channelId) == 'qa'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['status', 'solutionReplyId'])
+              && (resource.data.authorId == request.auth.uid
+                  || isCommunityAdmin(communityId)))
+          );
+
+          allow delete: if isCommunityMember(communityId)
+            && (resource.data.authorId == request.auth.uid
+                || isCommunityAdmin(communityId));
+
+          match /replies/{replyId} {
+            allow read: if isCommunityMember(communityId);
+
+            allow create: if isCommunityMember(communityId)
+              && request.resource.data.authorId == request.auth.uid
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 1000
+              && channelType(communityId, channelId) != 'statement';
+
+            allow update: if false;
+
+            allow delete: if isCommunityMember(communityId)
+              && (resource.data.authorId == request.auth.uid
+                  || isCommunityAdmin(communityId));
+          }
+        }
+      }
+    }
+
+    // ---------------- ads (pinned strip above the tab bar) ----------------
+    // Anyone signed in can SUBMIT an ad (always as 'pending'); only an
+    // admin can approve/reject. Everyone sees approved ads; owners also
+    // see their own; admins see all.
+    match /ads/{adId} {
+      allow read: if isSignedIn()
+        && (resource.data.status == 'approved'
+            || resource.data.ownerId == request.auth.uid
+            || isAdmin());
+
+      allow create: if isSignedIn()
+        && userExists()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 60
+        && (!('text' in request.resource.data)
+            || (request.resource.data.text is string
+                && request.resource.data.text.size() <= 140))
+        && request.resource.data.link is string
+        && request.resource.data.link.matches('^https://[^ ]+$')
+        && request.resource.data.durationDays in [7, 14, 30];
+
+      allow update: if isAdmin();
+
+      allow delete: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------------- marketplace products (admin-curated) ----------------
+    match /products/{productId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+	match /news/{newsId} {
+      allow read: if isSignedIn();
+ 
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(
+             ['title', 'source', 'url', 'topics', 'clickedBy', 'createdBy', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.source is string
+        && request.resource.data.source.size() > 0
+        && request.resource.data.source.size() <= 40
+        && request.resource.data.url is string
+        && request.resource.data.url.matches('^https://[^ ]+$')
+        && request.resource.data.topics is list
+        && request.resource.data.topics.size() <= 3
+        && request.resource.data.clickedBy == []
+        && request.resource.data.createdBy == request.auth.uid;
+ 
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clickedBy'])
+            && isSelfToggle(resource.data.clickedBy, request.resource.data.clickedBy));
+ 
+      allow delete: if isAdmin();
+    }
+	 match /chatRequests/{reqId} {
+      allow read: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid
+            || resource.data.toUid == request.auth.uid);
+ 
+      allow create: if isSignedIn()
+        && userExists()
+        && request.resource.data.keys().hasOnly(
+             ['fromUid', 'toUid', 'fromName', 'toName', 'message', 'status', 'createdAt'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && reqId == request.auth.uid + '_' + request.resource.data.toUid
+        && request.resource.data.status == 'pending'
+        && validIntro(request.resource.data.message)
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 60
+        && request.resource.data.toName is string
+        && request.resource.data.toName.size() <= 60
+        && request.resource.data.createdAt == request.time
+        && !isBlockedPair(request.auth.uid, request.resource.data.toUid);
+ 
+      allow update: if isSignedIn() && (
+        // Penerima: terima atau tolak permintaan yang masih pending.
+        (request.auth.uid == resource.data.toUid
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['accepted', 'declined']
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'respondedAt'])
+          && request.resource.data.respondedAt == request.time)
+        ||
+        // Pengirim: hantar semula SELEPAS 7 hari sejak ditolak.
+        (request.auth.uid == resource.data.fromUid
+          && resource.data.status == 'declined'
+          && request.time > resource.data.respondedAt + duration.value(7, 'd')
+          && request.resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'message', 'createdAt', 'respondedAt'])
+          && validIntro(request.resource.data.message)
+          && request.resource.data.createdAt == request.time
+          && !isBlockedPair(resource.data.fromUid, resource.data.toUid))
+      );
+ 
+      // Pengirim boleh batalkan permintaan yang belum dijawab.
+      allow delete: if isSignedIn()
+        && resource.data.fromUid == request.auth.uid
+        && resource.data.status == 'pending';
+    }
+ 
+    // ---------------- chats ----------------
+    // ID chat = ID permintaan yang diterima. Chat hanya boleh dicipta oleh
+    // PENERIMA, dan hanya selepas status permintaan = 'accepted'. Selagi
+    // dokumen chat tak wujud, tiada mesej boleh ditulis.
+    match /chats/{chatId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.members;
+ 
+      allow create: if isSignedIn()
+        && chatRequest(chatId).status == 'accepted'
+        && chatRequest(chatId).toUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['members', 'memberNames', 'createdAt', 'lastMessage', 'lastMessageAt'])
+        && request.resource.data.members
+             == [chatRequest(chatId).fromUid, chatRequest(chatId).toUid]
+        && request.resource.data.memberNames is map
+        && request.resource.data.createdAt == request.time
+        && !isBlockedPair(chatRequest(chatId).fromUid, chatRequest(chatId).toUid);
+ 
+      // Hanya ringkasan mesej terakhir (untuk senarai chat) boleh dikemas kini.
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastMessage', 'lastMessageAt'])
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 100;
+ 
+      allow delete: if false;
+ 
+      match /messages/{msgId} {
+        allow read: if isChatMember(chatId);
+ 
+        allow create: if isChatMember(chatId)
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time
+          && !chatBlocked(chatId);
+ 
+        allow update, delete: if false;
+      }
+    }
+ 
+    // ---------------- blocks ----------------
+    // ID dokumen = "<blockerUid>_<blockedUid>". Orang yang disekat tak boleh
+    // baca dokumen ini, jadi mereka tak tahu mereka disekat.
+    match /blocks/{blockId} {
+      allow read: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+ 
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['blockerId', 'blockedId', 'createdAt'])
+        && request.resource.data.blockerId == request.auth.uid
+        && request.resource.data.blockedId is string
+        && request.resource.data.blockedId != request.auth.uid
+        && blockId == request.auth.uid + '_' + request.resource.data.blockedId;
+ 
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+    }
+ 
+    // ---------------- reports ----------------
+    // Sesiapa boleh hantar laporan; hanya admin boleh baca dan urus.
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetType in ['user', 'message', 'opportunity', 'post']
+        && request.resource.data.targetId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.createdAt == request.time;
+ 
+      allow read, update: if isAdmin();
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Campus",
+    "slug": "campwork",
+    "version": "0.3.1",
+    "scheme": "campusapp",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "android": {
+	"versionCode": 13,
+      "package": "com.azfar.campusopportunitynetwork",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#12122B"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.azfar.campusopportunitynetwork",
+      "supportsTablet": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2156e3e1-03c9-4951-bd66-8ddbd7e38f50"
+      }
+    },
+    "owner": "homuraking",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#12122B"
+        }
+      ],
+      "@react-native-google-signin/google-signin"
+    ]
+  }
+}
