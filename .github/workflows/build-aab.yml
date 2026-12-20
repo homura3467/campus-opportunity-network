@@ -16,6 +16,11 @@ jobs:
           mkdir -p src/config
           echo -n "${{ secrets.KEYS_JS_B64 }}" | tr -d '\n\r ' | base64 -d > src/config/keys.js
 
+      - name: Restore google-services.json
+        run: |
+          echo -n "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" | tr -d '\n\r ' | base64 -d > google-services.json
+
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
