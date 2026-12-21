@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, View, Pressable } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { auth, fetchSignInMethodsForEmail } from '../config/firebase';
 
 import {
   GoogleSignin,
@@ -27,7 +26,6 @@ import {
   GOOGLE_IOS_CLIENT_ID,
 } from '../config/keys';
 
-// Konfigurasi Google Sign-In native.
 // GOOGLE_WEB_CLIENT_ID mesti OAuth Client ID jenis Web application.
 GoogleSignin.configure({
   webClientId: GOOGLE_WEB_CLIENT_ID,
@@ -57,17 +55,15 @@ export default function LoginScreen() {
         showPlayServicesUpdateDialog: true,
       });
 
-      // Log keluar sesi Google lama dahulu supaya pemilih akaun
-      // sentiasa muncul dan pengguna boleh pilih/tukar email lain.
+      // Paparkan pemilih akaun supaya pengguna boleh menukar akaun Google.
       try {
         await GoogleSignin.signOut();
       } catch (e) {
-        // Abaikan: tiada sesi lama untuk dilog keluarkan.
+        // Tiada sesi Google terdahulu; teruskan proses.
       }
 
       const response = await GoogleSignin.signIn();
 
-      // Pengguna membatalkan Google Sign-In.
       if (!isSuccessResponse(response)) {
         return;
       }
@@ -78,10 +74,10 @@ export default function LoginScreen() {
         throw new Error(t('login.fail.noToken'));
       }
 
-      // Serahkan token kepada Firebase Auth melalui AuthContext.
       await loginWithGoogle(idToken);
     } catch (error) {
-      Alert.alert(t('login.fail.google'), error?.message || t('common.tryAgain'));
+      // Jangan paparkan butiran dalaman Firebase kepada pengguna.
+      Alert.alert(t('login.fail.google'), t('common.tryAgain'));
     } finally {
       setGoogleLoading(false);
     }
@@ -106,51 +102,11 @@ export default function LoginScreen() {
         await register(cleanEmail, password, role);
       }
     } catch (error) {
-      // Kesan jika e-mel sudah didaftarkan semasa cuba Register
-      if (mode === 'register' && error?.code === 'auth/email-already-in-use') {
-        Alert.alert(
-          'Akaun Sudah Digunakan',
-          'This account is already in use. Login to this account?',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Yes',
-              onPress: async () => {
-                try {
-                  const auth = auth;
-                  const methods = await fetchSignInMethodsForEmail(auth, cleanEmail);
-
-                  if (methods.includes('google.com')) {
-                    // Akaun Google: terus panggil Google Sign-In
-                    await handleGoogleLogin();
-                  } else {
-                    // Akaun biasa: tukar ke skrin Login & minta password
-                    setMode('login');
-                    setPassword('');
-                    Alert.alert(
-                      'Masukkan Kata Laluan',
-                      'Sila masukkan kata laluan untuk log masuk ke akaun ini.'
-                    );
-                  }
-                } catch (fetchErr) {
-                  // Fallback jika semakan gagal (contoh: Email enumeration protection aktif)
-                  setMode('login');
-                  setPassword('');
-                  Alert.alert(
-                    'Log Masuk',
-                    'Sila masukkan kata laluan atau gunakan butang Log Masuk Google.'
-                  );
-                }
-              },
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          mode === 'login' ? t('login.fail.login') : t('login.fail.register'),
-          error?.message || t('common.tryAgain')
-        );
-      }
+      // Mesej generik mengelakkan pendedahan kod ralat dan status akaun.
+      Alert.alert(
+        mode === 'login' ? t('login.fail.login') : t('login.fail.register'),
+        t('common.tryAgain')
+      );
     } finally {
       setLoading(false);
     }
@@ -158,6 +114,7 @@ export default function LoginScreen() {
 
   const toggleMode = () => {
     setMode((current) => (current === 'login' ? 'register' : 'login'));
+    setPassword('');
   };
 
   return (
@@ -168,7 +125,6 @@ export default function LoginScreen() {
       bottomOffset={24}
     >
       <Screen style={{ justifyContent: 'center' }}>
-        {/* [BARU] Pilihan bahasa di skrin log masuk */}
         <LanguagePicker style={{ marginBottom: 24 }} />
 
         <H1>Campus</H1>

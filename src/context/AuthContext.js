@@ -11,6 +11,7 @@ import { doc, setDoc, getDoc, onSnapshot, serverTimestamp } from 'firebase/fires
 import { auth, db } from '../config/firebase';
 
 const AuthContext = createContext(null);
+const ALLOWED_ROLES = ['student', 'company'];
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -27,29 +28,46 @@ export function AuthProvider({ children }) {
 
     const unsubAuth = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setIsAdmin(false);
+
       if (unsubProfile) {
         unsubProfile();
         unsubProfile = null;
       }
 
       if (firebaseUser) {
-        getDoc(doc(db, 'admins', firebaseUser.uid))
-          .then((s) => setIsAdmin(s.exists()))
-          .catch(() => setIsAdmin(false));
+        const uid = firebaseUser.uid;
         setProfile(undefined);
+
+        // Ignore a late admin lookup if the account changed or logged out.
+        getDoc(doc(db, 'admins', uid))
+          .then((snap) => {
+            if (auth.currentUser?.uid === uid) {
+              setIsAdmin(snap.exists());
+            }
+          })
+          .catch(() => {
+            if (auth.currentUser?.uid === uid) {
+              setIsAdmin(false);
+            }
+          });
+
         unsubProfile = onSnapshot(
-          doc(db, 'users', firebaseUser.uid),
+          doc(db, 'users', uid),
           (snap) => {
-            setProfile(snap.exists() ? snap.data() : null);
-            setInitializing(false);
+            if (auth.currentUser?.uid === uid) {
+              setProfile(snap.exists() ? snap.data() : null);
+              setInitializing(false);
+            }
           },
           (e) => {
             console.log('PROFILE LISTENER ERROR:', e.code, e.message);
-            setInitializing(false);
+            if (auth.currentUser?.uid === uid) {
+              setInitializing(false);
+            }
           }
         );
       } else {
-        setIsAdmin(false);
         setProfile(null);
         setInitializing(false);
       }
@@ -61,19 +79,31 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
+  const login = (email, password) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    return signInWithEmailAndPassword(auth, cleanEmail, password);
+  };
 
-  // Google sign-in has no "student or company?" step, so it doesn't create
-  // the Firestore doc — RoleSelectScreen does, for brand-new users.
+  // Firebase verifies the Google ID token. New users complete their profile
+  // through RoleSelectScreen after the authenticated session is established.
   const loginWithGoogle = (idToken) => {
+    if (typeof idToken !== 'string' || !idToken.trim()) {
+      throw new Error('Google ID token is missing.');
+    }
     const credential = GoogleAuthProvider.credential(idToken);
     return signInWithCredential(auth, credential);
   };
 
   const register = async (email, password, role = 'student') => {
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    const cleanEmail = String(email || '').trim().toLowerCase();
+
+    if (!ALLOWED_ROLES.includes(role)) {
+      throw new Error('Invalid account role.');
+    }
+
+    const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
     await setDoc(doc(db, 'users', cred.user.uid), {
-      email,
+      email: cred.user.email || cleanEmail,
       role,
       createdAt: serverTimestamp(),
       onboarded: false,
