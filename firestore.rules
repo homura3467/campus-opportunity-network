@@ -98,15 +98,31 @@ service cloud.firestore {
       allow read: if isOwner(uid);
 
       allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'onboarded'])
         && request.resource.data.role in ['student', 'company']
         && request.resource.data.email is string
         && request.resource.data.email.size() > 0
-        && request.resource.data.onboarded is bool;
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.onboarded == false;
 
-      // Role is locked once onboarding is done.
+      // Role, email and creation timestamp cannot be changed by the user.
+      // Onboarding may move from false to true, but never back to false.
       allow update: if isOwner(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'onboarded', 'name', 'university', 'country', 'faculty',
+          'interests', 'skills', 'achievements', 'projects',
+          'companyName', 'industry', 'website', 'saved'
+        ])
         && (resource.data.onboarded != true
-            || request.resource.data.role == resource.data.role);
+            || request.resource.data.onboarded == true)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['onboarded'])
+            || (resource.data.onboarded == false
+                && request.resource.data.onboarded == true));
 
       allow delete: if false;
     }
