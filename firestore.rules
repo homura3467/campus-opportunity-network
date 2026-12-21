@@ -43,6 +43,13 @@ service cloud.firestore {
         && item.text.size() <= 1000;
     }
 
+    function validChatReport(chatId, targetId) {
+      let members = get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+      return request.auth.uid in members
+        && targetId in members
+        && targetId != request.auth.uid;
+    }
+
     function validReportEvidence(evidence) {
       return evidence is list
         && evidence.size() <= 5
@@ -98,9 +105,12 @@ service cloud.firestore {
     }
 
     function isCommunityAdmin(cid) {
-      // Admin delegation is not implemented yet; only the creator is admin.
+      // Existing manually assigned community admins remain supported.
+      // The app cannot modify the admins list through community updates.
       return isSignedIn()
-        && request.auth.uid == communityData(cid).createdBy;
+        && (request.auth.uid == communityData(cid).createdBy
+            || ('admins' in communityData(cid)
+                && request.auth.uid in communityData(cid).admins));
     }
 
     function channelType(cid, chid) {
@@ -249,7 +259,9 @@ service cloud.firestore {
         allow read: if isCommunityMember(communityId);
 
         allow create: if isCommunityAdmin(communityId)
+          && request.resource.data.keys().hasOnly(['name', 'type', 'createdBy', 'createdAt'])
           && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
           && request.resource.data.type in ['statement', 'qa', 'promote', 'discussion']
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
@@ -270,7 +282,16 @@ service cloud.firestore {
           allow read: if isCommunityMember(communityId);
 
           allow create: if isCommunityMember(communityId)
+            && request.resource.data.keys().hasOnly([
+              'authorId', 'authorName', 'text', 'createdAt',
+              'importance', 'readBy', 'expiresAt',
+              'status', 'solutionReplyId',
+              'title', 'link', 'label'
+            ])
             && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.authorName is string
+            && request.resource.data.authorName.size() <= 60
+            && request.resource.data.createdAt == request.time
             && request.resource.data.text is string
             && request.resource.data.text.size() > 0
             && request.resource.data.text.size() <= 2000
@@ -278,7 +299,19 @@ service cloud.firestore {
                 || isCommunityAdmin(communityId))
             && (channelType(communityId, channelId) != 'promote'
                 || (request.resource.data.title is string
-                    && request.resource.data.title.size() > 0));
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.title.size() <= 120
+                    && request.resource.data.link is string
+                    && request.resource.data.link.size() <= 500
+                    && request.resource.data.label in ['Produk', 'Servis', 'Acara', 'Peluang']))
+            && (!('expiresAt' in request.resource.data)
+                || request.resource.data.expiresAt is timestamp)
+            && (channelType(communityId, channelId) != 'statement'
+                || (request.resource.data.importance in ['penting', 'biasa']
+                    && request.resource.data.readBy == []))
+            && (channelType(communityId, channelId) != 'qa'
+                || (request.resource.data.status == 'open'
+                    && request.resource.data.solutionReplyId == null));
 
           allow update: if isCommunityMember(communityId) && (
             (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
@@ -299,7 +332,11 @@ service cloud.firestore {
             allow read: if isCommunityMember(communityId);
 
             allow create: if isCommunityMember(communityId)
+              && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
               && request.resource.data.authorId == request.auth.uid
+              && request.resource.data.authorName is string
+              && request.resource.data.authorName.size() <= 60
+              && request.resource.data.createdAt == request.time
               && request.resource.data.text is string
               && request.resource.data.text.size() > 0
               && request.resource.data.text.size() <= 1000
@@ -481,6 +518,7 @@ service cloud.firestore {
  
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly(['blockerId', 'blockedId', 'createdAt'])
+        && request.resource.data.createdAt == request.time
         && request.resource.data.blockerId == request.auth.uid
         && request.resource.data.blockedId is string
         && request.resource.data.blockedId != request.auth.uid
@@ -506,6 +544,12 @@ service cloud.firestore {
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
+        && (request.resource.data.targetType != 'user'
+            || (request.resource.data.chatId is string
+                && request.resource.data.chatId.size() > 0
+                && request.resource.data.chatId.size() <= 128
+                && exists(/databases/$(database)/documents/chats/$(request.resource.data.chatId))
+                && validChatReport(request.resource.data.chatId, request.resource.data.targetId)))
         && (!('chatId' in request.resource.data)
             || (request.resource.data.chatId is string
                 && request.resource.data.chatId.size() > 0
