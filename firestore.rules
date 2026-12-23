@@ -125,13 +125,37 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    function validProfileCompletion(data) {
+      return data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.country is string
+        && data.country.size() > 0
+        && data.country.size() <= 80
+        && (
+          (data.role == 'student'
+            && data.university is string
+            && data.university.size() > 0
+            && data.university.size() <= 120)
+          || (data.role == 'company'
+            && data.companyName is string
+            && data.companyName.size() > 0
+            && data.companyName.size() <= 120)
+          || (data.role == 'community')
+          || (data.role == 'creator'
+            && data.creatorCategory is string
+            && data.creatorCategory.size() > 0
+            && data.creatorCategory.size() <= 80)
+        );
+    }
+
     // ---------------- users ----------------
     match /users/{uid} {
       allow read: if isOwner(uid);
 
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'onboarded'])
-        && request.resource.data.role in ['student', 'company']
+        && request.resource.data.role in ['student', 'company', 'community', 'creator']
         && request.resource.data.email is string
         && request.resource.data.email.size() > 0
         && request.resource.data.email.size() <= 254
@@ -148,13 +172,15 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'onboarded', 'name', 'university', 'country', 'faculty',
           'interests', 'skills', 'achievements', 'projects',
-          'companyName', 'industry', 'website', 'saved'
+          'companyName', 'industry', 'website', 'saved',
+          'creatorCategory', 'portfolio', 'bio'
         ])
         && (resource.data.onboarded != true
             || request.resource.data.onboarded == true)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['onboarded'])
             || (resource.data.onboarded == false
-                && request.resource.data.onboarded == true));
+                && request.resource.data.onboarded == true
+                && validProfileCompletion(request.resource.data)));
 
       allow delete: if false;
     }
@@ -171,6 +197,7 @@ service cloud.firestore {
           'companyName', 'participants', 'capacity', 'deadline', 'createdAt'
         ])
         && request.resource.data.creatorId == request.auth.uid
+        && myRole() in ['student', 'company', 'community', 'creator']
         && request.resource.data.postedByRole == myRole()
         && (myRole() != 'company'
             || (request.resource.data.companyName is string
