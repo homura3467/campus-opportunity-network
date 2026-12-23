@@ -49,6 +49,16 @@ export default function RoleSelectScreen() {
         <Muted>{t('role.company.desc')}</Muted>
       </Card>
 
+      <Card onPress={() => chooseRole('community')}>
+        <H2>{t('role.community')}</H2>
+        <Muted>{t('role.community.desc')}</Muted>
+      </Card>
+
+      <Card onPress={() => chooseRole('creator')}>
+        <H2>{t('role.creator')}</H2>
+        <Muted>{t('role.creator.desc')}</Muted>
+      </Card>
+
       {saving && <Muted style={{ marginTop: 16 }}>{t('role.preparing')}</Muted>}
 
       {/* [BARU] Jalan keluar jika pengguna Google salah akaun */}
