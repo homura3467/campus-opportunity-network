@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
+import { useLang } from '../context/LanguageContext';
+import LanguagePicker from '../components/LanguagePicker';
 import { Screen, H1, H2, Body, Muted, Card, Tag, GhostButton, Input } from '../components/UI';
 import { openExternal } from '../utils/links';
 import { usePendingRequestCount } from '../hooks/usePendingRequestCount';
@@ -13,7 +16,6 @@ import { usePendingRequestCount } from '../hooks/usePendingRequestCount';
 
 function ChipEditor({ items, onAdd, onRemove, editing, placeholder }) {
   const [value, setValue] = useState('');
-  const { t } = useLang();
   const add = () => {
     const v = value.trim();
     if (!v) return;
@@ -202,6 +204,7 @@ function SavedOpportunities({ ids, navigation }) {
 
 export default function ProfileScreen({ navigation }) {
   const { profile, user, logout, saveProfile, isAdmin } = useAuth();
+  const { t } = useLang();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const pending = usePendingRequestCount();
