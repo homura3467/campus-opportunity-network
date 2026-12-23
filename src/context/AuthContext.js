@@ -11,7 +11,7 @@ import { doc, setDoc, getDoc, onSnapshot, serverTimestamp } from 'firebase/fires
 import { auth, db } from '../config/firebase';
 
 const AuthContext = createContext(null);
-const ALLOWED_ROLES = ['student', 'company'];
+export const ALLOWED_ROLES = ['student', 'company', 'community', 'creator'];
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -112,7 +112,12 @@ export function AuthProvider({ children }) {
   };
 
   const saveProfile = async (data) => {
-    if (!user) return;
+    if (!user || !profile || !ALLOWED_ROLES.includes(profile.role)) {
+      throw new Error('A valid account profile is required.');
+    }
+    if (Object.prototype.hasOwnProperty.call(data || {}, 'role')) {
+      throw new Error('Account role cannot be changed.');
+    }
     await setDoc(doc(db, 'users', user.uid), { ...data, onboarded: true }, { merge: true });
   };
 
