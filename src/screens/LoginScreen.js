@@ -151,6 +151,7 @@ export default function LoginScreen() {
             style={{
               flexDirection: 'row',
               gap: 8,
+              flexWrap: 'wrap',
               marginBottom: 16,
             }}
           >
@@ -171,6 +172,26 @@ export default function LoginScreen() {
               <Tag
                 label={t('login.companyRole')}
                 tone={role === 'company' ? 'mint' : 'violet'}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setRole('community')}
+              disabled={loading || googleLoading}
+            >
+              <Tag
+                label={t('login.communityRole')}
+                tone={role === 'community' ? 'mint' : 'violet'}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setRole('creator')}
+              disabled={loading || googleLoading}
+            >
+              <Tag
+                label={t('login.creatorRole')}
+                tone={role === 'creator' ? 'mint' : 'violet'}
               />
             </Pressable>
           </View>
