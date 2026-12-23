@@ -13,12 +13,16 @@ import { Screen, H1, H2, Muted, Input, PrimaryButton, Tag } from '../components/
 export default function CreateOpportunityScreen({ navigation }) {
   const { user, profile } = useAuth();
   const { t } = useLang();
-  const isCompany = profile?.role === 'company';
+  const role = profile?.role;
+  const isCompany = role === 'company';
   const companyName = profile?.companyName || profile?.name || null;
+  const creatorName = profile?.name || 'Anonymous';
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [type, setType] = useState(isCompany ? 'Career' : 'Academic');
+  const [type, setType] = useState(
+    isCompany ? 'Career' : role === 'creator' ? 'Creative' : role === 'community' ? 'Social' : 'Academic'
+  );
   const [skills, setSkills] = useState('');
   const [reward, setReward] = useState('');
   const [location, setLocation] = useState('');
@@ -47,8 +51,8 @@ export default function CreateOpportunityScreen({ navigation }) {
         university: profile?.university || null,
         country: profile?.country || null,
         creatorId: user.uid,
-        creatorName: isCompany ? companyName : profile?.name || 'Anonymous',
-        postedByRole: isCompany ? 'company' : 'student',
+        creatorName: isCompany ? companyName : creatorName,
+        postedByRole: role,
         companyName: isCompany ? companyName : null,
         participants: [],
         capacity: cap > 0 ? cap : null,
@@ -84,7 +88,11 @@ export default function CreateOpportunityScreen({ navigation }) {
             ? t('opp.create.subtitle.company', {
                 company: companyName || t('opp.create.subtitle.companyFallback'),
               })
-            : t('opp.create.subtitle.student')}
+            : role === 'creator'
+            ? t('opp.create.subtitle.creator')
+            : role === 'community'
+              ? t('opp.create.subtitle.community')
+              : t('opp.create.subtitle.student')}
         </Muted>
 
         <H2>{t('opp.field.type')}</H2>
