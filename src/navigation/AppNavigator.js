@@ -14,6 +14,8 @@ import LoginScreen from '../screens/LoginScreen';
 import RoleSelectScreen from '../screens/RoleSelectScreen';
 import UniversityProfileScreen from '../screens/UniversityProfileScreen';
 import CompanyProfileScreen from '../screens/CompanyProfileScreen';
+import CommunityProfileScreen from '../screens/CommunityProfileScreen';
+import CreatorProfileScreen from '../screens/CreatorProfileScreen';
 import HomeFeedScreen from '../screens/HomeFeedScreen';
 import DiscoverScreen from '../screens/DiscoverScreen';
 import CreateOpportunityScreen from '../screens/CreateOpportunityScreen';
@@ -115,7 +117,14 @@ export default function AppNavigator() {
         ) : !profile.onboarded ? (
           <Stack.Screen
             name="Onboarding"
-            component={profile.role === 'company' ? CompanyProfileScreen : UniversityProfileScreen}
+            component={
+              ({
+                student: UniversityProfileScreen,
+                company: CompanyProfileScreen,
+                community: CommunityProfileScreen,
+                creator: CreatorProfileScreen,
+              })[profile.role] || UniversityProfileScreen
+            }
           />
         ) : (
           <>
