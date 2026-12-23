@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
@@ -81,6 +81,8 @@ export default function HomeFeedScreen({ navigation }) {
         <Muted>Trending di {profile?.university || 'kampus korang'} sekarang</Muted>
       </View>
 
+      <NewsSection />
+
       {recommended.length > 0 && (
         <View style={{ marginBottom: 12 }}>
           <Muted style={{ marginBottom: 8 }}>✨ Padan dengan skills/minat kau</Muted>
@@ -88,7 +90,6 @@ export default function HomeFeedScreen({ navigation }) {
             horizontal
             style={{ flexGrow: 0 }}
             data={recommended}
-		ListHeaderComponent={<NewsSection />}
             keyExtractor={(item) => `rec-${item.id}`}
             showsHorizontalScrollIndicator={false}
             renderItem={({ item }) => (
@@ -114,7 +115,6 @@ export default function HomeFeedScreen({ navigation }) {
           />
         )}
         ListEmptyComponent={loadError ? <ErrorNote error={loadError} /> : !loading ? renderEmpty : null}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => {}} tintColor="#7C5CFF" />}
         contentContainerStyle={{ paddingBottom: 32 }}
       />
     </Screen>
