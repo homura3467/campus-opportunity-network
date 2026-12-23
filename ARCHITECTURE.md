@@ -20,7 +20,7 @@ Expo SDK 57, React Native 0.86, React 19, React Navigation 7, Firebase (Auth + F
 
 | Lokasi | Isi |
 |---|---|
-| `src/screens/` | Skrin |
+| `src/screens/` | Skrin termasuk `UniversityProfileScreen`, `CompanyProfileScreen`, `CommunityProfileScreen`, `CreatorProfileScreen` |
 | `src/components/` | `UI` (komponen asas), `AdBanner`, `NewsSection`, `AdminNewsForm`, `LanguagePicker` |
 | `src/context/` | `AuthContext` (user, profile, isAdmin), `LanguageContext` |
 | `src/config/` | `firebase.js`; `keys.js` (rahsia, tidak di-commit) |
@@ -34,8 +34,21 @@ Expo SDK 57, React Native 0.86, React 19, React Navigation 7, Firebase (Auth + F
 1. Belum log masuk → `Login`
 2. Profil sedang dimuat → `ProfileLoading`
 3. Tiada dokumen profil → `RoleSelect`
-4. `onboarded == false` → `Onboarding` (`UniversityProfileScreen` atau `CompanyProfileScreen`)
+4. `onboarded == false` → `Onboarding` mengikut role:
+   - `student` → `UniversityProfileScreen`
+   - `company` → `CompanyProfileScreen`
+   - `community` → `CommunityProfileScreen`
+   - `creator` → `CreatorProfileScreen`
 5. Selain itu → `Main`
+
+### Identiti pengguna
+Nilai role yang disimpan dalam Firestore ialah nilai tetap, bukan label terjemahan:
+- `student` — Pelajar
+- `company` — Syarikat
+- `community` — Orang Awam / Komuniti
+- `creator` — Freelancer / Pencipta (termasuk content creator, independent developer dan pencipta produk)
+
+Role ditetapkan semasa pendaftaran atau pemilihan akaun Google baharu. Pengguna tidak boleh menukar role melalui kemas kini profil.
 
 Tab `Main`: `HomeTab`, `DiscoverTab`, `CreateTab`, `CommunitiesTab`, `PasarTab`, `ProfileTab` (badge permintaan chat).
 
@@ -45,7 +58,7 @@ Stack: `OpportunityDetail`, `CreateCommunity`, `CommunityDetail`, `CreateChannel
 | Laluan | Medan utama | Akses (ringkas) |
 |---|---|---|
 | `admins/{uid}` | (kosong pun boleh) | Cipta manual di console; baca diri sendiri sahaja |
-| `users/{uid}` | email, role, onboarded, createdAt, name, country, saved. Pelajar: university, faculty, interests, skills, achievements, projects. Syarikat: companyName, industry, website | Pemilik sahaja |
+| `users/{uid}` | email, role, onboarded, createdAt, name, country, saved. Pelajar: university, faculty, interests, skills, achievements, projects. Syarikat: companyName, industry, website. Komuniti: interests. Pencipta: creatorCategory, skills, portfolio | Pemilik sahaja; role/email/createdAt dikunci; onboarding disahkan mengikut role |
 | `opportunities/{id}` | title, description, type, reward, location, skills, university, country, creatorId, creatorName, postedByRole, companyName, participants, capacity, deadline, createdAt | Baca: log masuk. Edit/padam: pencipta. Join/leave: diri sendiri |
 | `…/activity/{id}` | uid, name, action, at | Tambah sahaja |
 | `communities/{id}` | name, description, scope, university, country, createdBy, creatorName, members, admins, createdAt | Baca: log masuk |
@@ -62,6 +75,9 @@ Stack: `OpportunityDetail`, `CreateCommunity`, `CommunityDetail`, `CreateChannel
 | `reports/{id}` | reporterId, targetType, targetId, chatId, reason, evidence, createdAt | Hantar: log masuk; baca: admin |
 
 ## 6. Peraturan tetap
+- Empat role sah sahaja: `student`, `company`, `community`, `creator`. Jangan simpan label paparan sebagai role.
+- Role, email dan `createdAt` dikunci selepas dokumen pengguna diwujudkan. Peralihan `onboarded: false → true` mesti memenuhi medan wajib role masing-masing.
+- Peluang mesti menyimpan `postedByRole` daripada `profile.role` sebenar; jangan gunakan fallback `student` untuk role bukan syarikat.
 - Ubah medan atau had → ubah `firestore.rules` sekali, kemudian deploy.
 - Had dalam `utils/chat.js` mesti sepadan dengan rules.
 - Nilai disimpan tidak diterjemah: `OPPORTUNITY_TYPES`, `PROMOTE_LABELS`, `importance: 'penting'`, jenis channel. Terjemah pada paparan sahaja.
