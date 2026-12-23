@@ -5,7 +5,6 @@ import { useNow, deadlineLabel } from '../hooks/useNow';
 import { Screen, H1, H2, Input, Card, Muted, Tag } from '../components/UI';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 
-const q = query(collection(db, 'opportunities'), orderBy('createdAt', 'desc'), limit(30));
 const FILTERS = ['Semua', 'Academic', 'Career', 'Startup', 'Creative', 'Competition', 'Social'];
 const SOURCES = ['Semua sumber', '🏢 Syarikat', '🎓 Pelajar'];
 
@@ -17,7 +16,7 @@ export default function DiscoverScreen({ navigation }) {
   const now = useNow();
 
   useEffect(() => {
-    const q = query(collection(db, 'opportunities'), orderBy('createdAt', 'desc'));
+    const q = query(collection(db, 'opportunities'), orderBy('createdAt', 'desc'), limit(30));
     return onSnapshot(q, (snap) => setAll(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
   }, []);
 
