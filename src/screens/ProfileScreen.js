@@ -287,14 +287,23 @@ export default function ProfileScreen({ navigation }) {
           </Pressable>
         </View>
 
-        <Card>
-          <H2>🎓 Universiti</H2>
-          <Body>{profile?.university || '—'}</Body>
-          <Muted>
-            {profile?.faculty || 'Fakulti belum diisi'}
-            {profile?.country ? ` · ${profile.country}` : ''}
-          </Muted>
-        </Card>
+        {profile?.role === 'student' ? (
+          <Card>
+            <H2>🎓 Universiti</H2>
+            <Body>{profile?.university || '—'}</Body>
+            <Muted>
+              {profile?.faculty || 'Fakulti belum diisi'}
+              {profile?.country ? ` · ${profile.country}` : ''}
+            </Muted>
+          </Card>
+        ) : (
+          <Card>
+            <H2>{profile?.role === 'creator' ? '🎨 Creator' : '🌐 Community'}</H2>
+            <Body>{profile?.role === 'creator' ? profile?.creatorCategory || 'Creator' : 'Public / Community'}</Body>
+            <Muted>{profile?.country || '—'}</Muted>
+            {profile?.portfolio ? <Body>{profile.portfolio}</Body> : null}
+          </Card>
+        )}
 
         <Card>
           <H2>🔖 Disimpan</H2>
