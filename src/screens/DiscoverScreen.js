@@ -4,9 +4,10 @@ import { db } from '../config/firebase';
 import { useNow, deadlineLabel } from '../hooks/useNow';
 import { Screen, H1, H2, Input, Card, Muted, Tag } from '../components/UI';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { posterTag, posterName } from '../utils/opportunity';
 
 const FILTERS = ['Semua', 'Academic', 'Career', 'Startup', 'Creative', 'Competition', 'Social'];
-const SOURCES = ['Semua sumber', '🏢 Syarikat', '🎓 Pelajar'];
+const SOURCES = ['Semua sumber', '🏢 Syarikat', '🎓 Pelajar', '🌐 Komuniti', '🎨 Kreator'];
 
 export default function DiscoverScreen({ navigation }) {
   const [all, setAll] = useState([]);
@@ -26,7 +27,9 @@ export default function DiscoverScreen({ navigation }) {
       const matchesSource =
         source === 'Semua sumber' ||
         (source === '🏢 Syarikat' && o.postedByRole === 'company') ||
-        (source === '🎓 Pelajar' && o.postedByRole !== 'company');
+        (source === '🎓 Pelajar' && o.postedByRole === 'student') ||
+        (source === '🌐 Komuniti' && o.postedByRole === 'community') ||
+        (source === '🎨 Kreator' && o.postedByRole === 'creator');
       const matchesSearch = !search || (o.title || '').toLowerCase().includes(search.toLowerCase());
       return matchesFilter && matchesSource && matchesSearch;
     });
@@ -61,21 +64,21 @@ export default function DiscoverScreen({ navigation }) {
         renderItem={({ item }) => {
           const dl = deadlineLabel(item.deadline, now);
           const joined = item.participants?.length || 0;
-          const isCompany = item.postedByRole === 'company';
+          const poster = posterTag(item.postedByRole);
           return (
             <Card onPress={() => navigation.navigate('OpportunityDetail', { id: item.id })}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <Tag label={item.type || 'General'} />
-                  {isCompany && <Tag label="🏢 Syarikat" tone="mint" />}
+                  {poster && <Tag label={poster.label} tone={poster.tone} />}
                 </View>
                 {dl && <Tag label={dl.label} tone={dl.tone} />}
               </View>
               <H2 style={{ marginTop: 8 }}>{item.title}</H2>
               <Muted>
-                {isCompany
-                  ? item.companyName
-                  : `${item.university || 'Any university'}${item.country ? `, ${item.country}` : ''}`}
+                {item.postedByRole === 'student' || !item.postedByRole
+                  ? `${item.university || 'Any university'}${item.country ? `, ${item.country}` : ''}`
+                  : posterName(item)}
                 {' · '}
                 {item.location || 'Online'}
               </Muted>
