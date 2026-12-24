@@ -520,6 +520,7 @@ service cloud.firestore {
       // Hanya ringkasan mesej terakhir (untuk senarai chat) boleh dikemas kini.
       allow update: if isSignedIn()
         && request.auth.uid in resource.data.members
+        && !isBlockedPair(resource.data.members[0], resource.data.members[1])
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['lastMessage', 'lastMessageAt'])
         && request.resource.data.lastMessage is string
