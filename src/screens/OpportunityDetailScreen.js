@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNow, deadlineLabel } from '../hooks/useNow';
 import { timeAgo } from '../utils/time';
 import { Screen, H1, Body, Muted, Tag, PrimaryButton, GhostButton } from '../components/UI';
+import { posterTag } from '../utils/opportunity';
 
 export default function OpportunityDetailScreen({ route, navigation }) {
   const { id } = route.params;
@@ -85,7 +86,9 @@ export default function OpportunityDetailScreen({ route, navigation }) {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', flex: 1 }}>
             <Tag label={item.type || 'General'} />
-            {item.postedByRole === 'company' && <Tag label="🏢 Syarikat" tone="mint" />}
+            {posterTag(item.postedByRole) && (
+              <Tag label={posterTag(item.postedByRole).label} tone={posterTag(item.postedByRole).tone} />
+            )}
             {dl && <Tag label={dl.label} tone={dl.tone} />}
           </View>
           <Pressable onPress={toggleSave} hitSlop={10}>
@@ -96,6 +99,8 @@ export default function OpportunityDetailScreen({ route, navigation }) {
         <Muted style={{ marginBottom: 16 }}>
           {item.postedByRole === 'company'
             ? `Ditawarkan oleh ${item.companyName}`
+            : item.postedByRole === 'community' || item.postedByRole === 'creator'
+            ? `Dicipta oleh ${item.creatorName}`
             : `Dicipta oleh ${item.creatorName} · ${item.university || 'Any university'}${item.country ? `, ${item.country}` : ''}`}
         </Muted>
 

@@ -11,3 +11,20 @@ export function typeLabel(type) {
   const out = tr(key);
   return out === key ? value : out; // jenis tak dikenali dipaparkan seadanya
 }
+
+// Tag peranan penghantar (untuk paparan sahaja). Peranan lain / tiada = tiada tag.
+export function posterTag(role) {
+  if (role === 'company') return { label: '🏢 Syarikat', tone: 'mint' };
+  if (role === 'community') return { label: '🌐 Komuniti', tone: 'mint' };
+  if (role === 'creator') return { label: '🎨 Kreator', tone: 'mint' };
+  return null;
+}
+
+// Baris "siapa penghantar" untuk kad dan skrin butiran.
+export function posterName(item) {
+  if (item.postedByRole === 'company') return item.companyName;
+  if (item.postedByRole === 'community' || item.postedByRole === 'creator') {
+    return item.creatorName || '-';
+  }
+  return item.university || 'Any university';
+}

@@ -7,19 +7,20 @@ import { useNow, deadlineLabel } from '../hooks/useNow';
 import { scoreOpportunity } from '../utils/recommend';
 import { Screen, H1, H2, Muted, Card, Body, Tag, ErrorNote } from '../components/UI';
 import NewsSection from '../components/NewsSection';
+import { posterTag, posterName } from '../utils/opportunity';
 
 function OpportunityCard({ item, now, onPress, compact }) {
   const dl = deadlineLabel(item.deadline, now);
   const joined = item.participants?.length || 0;
   const full = item.capacity ? joined >= item.capacity : false;
-  const isCompany = item.postedByRole === 'company';
+  const poster = posterTag(item.postedByRole);
 
   return (
     <Card style={compact ? { width: 260, marginRight: 12 } : {}} onPress={onPress}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Tag label={item.type || 'General'} tone="violet" />
-          {isCompany && <Tag label="🏢 Syarikat" tone="mint" />}
+          {poster && <Tag label={poster.label} tone={poster.tone} />}
         </View>
         {dl && <Tag label={dl.label} tone={dl.tone} />}
       </View>
@@ -27,7 +28,7 @@ function OpportunityCard({ item, now, onPress, compact }) {
       {!compact && <Body numberOfLines={2}>{item.description}</Body>}
       <Muted style={{ marginTop: 8 }}>
         {item.capacity ? `${joined}/${item.capacity} slot terisi` : `${joined} joined`}
-        {full ? ' · Penuh' : ''} · {isCompany ? item.companyName : item.university || 'Any university'}
+        {full ? ' · Penuh' : ''} · {posterName(item)}
       </Muted>
     </Card>
   );
