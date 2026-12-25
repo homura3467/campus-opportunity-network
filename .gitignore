@@ -25,3 +25,9 @@ android/app/debug.keystore
 google-services.json 
 *-debug.log
 firebase-export-*
+
+# Temporary build files
+build_log.txt
+adb
+# Legacy project backup
+/campus-opportunity-network - Copy/
